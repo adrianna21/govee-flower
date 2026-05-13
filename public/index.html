@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Flower Display</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      background: #111;
+      width: 100vw;
+      height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: sans-serif;
+      overflow: hidden;
+    }
+
+    #flower-display {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      opacity: 0;
+      transition: opacity 0.3s ease;
+      pointer-events: none;
+    }
+
+    #flower-display.visible {
+      opacity: 1;
+    }
+
+    #flower-img {
+      width: min(80vw, 80vh);
+      height: min(80vw, 80vh);
+      object-fit: contain;
+      filter: drop-shadow(0 0 60px rgba(255,255,255,0.15));
+    }
+
+    #status {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%);
+      color: rgba(255,255,255,0.25);
+      font-size: 13px;
+      letter-spacing: 0.05em;
+      text-align: center;
+      transition: color 0.3s;
+    }
+
+    #status.active {
+      color: rgba(255,255,255,0.6);
+    }
+
+    #last-event {
+      position: fixed;
+      top: 20px;
+      right: 20px;
+      color: rgba(255,255,255,0.2);
+      font-size: 12px;
+      text-align: right;
+    }
+  </style>
+</head>
+<body>
+
+  <div id="flower-display">
+    <img id="flower-img" src="" alt="flower" />
+  </div>
+
+  <div id="status">waiting for button press...</div>
+  <div id="last-event"></div>
+
+  <script>
+    const DATA_URL = 'https://web-production-e1116.up.railway.app/data';
+    const DISPLAY_DURATION = 3000;
+    const POLL_INTERVAL = 2000;
+
+    const COLOR_MAP = {
+      1: { file: 'redactive_flower.png',    label: 'red',    rgb: '220,80,80' },
+      2: { file: 'blueactive_flower.png',   label: 'blue',   rgb: '50,185,235' },
+      3: { file: 'yellowactive_flower.png', label: 'yellow', rgb: '240,170,40' },
+      4: { file: 'greenactive_flower.png',  label: 'green',  rgb: '80,195,100' },
+      5: { file: 'purpleactive_flower.png', label: 'purple', rgb: '160,120,230' },
+    };
+
+    let lastId = null;
+    let hideTimer = null;
+
+    const display = document.getElementById('flower-display');
+    const img = document.getElementById('flower-img');
+    const status = document.getElementById('status');
+    const lastEvent = document.getElementById('last-event');
+
+    function showFlower(buttonValue) {
+      const colorData = COLOR_MAP[buttonValue];
+      if (!colorData) return;
+
+      if (hideTimer) clearTimeout(hideTimer);
+
+      img.src = colorData.file;
+      display.style.background = `radial-gradient(circle, rgba(${colorData.rgb},0.15) 0%, transparent 70%)`;
+      display.classList.add('visible');
+      status.textContent = `button ${buttonValue} — ${colorData.label}`;
+      status.classList.add('active');
+
+      hideTimer = setTimeout(() => {
+        display.classList.remove('visible');
+        status.textContent = 'waiting for button press...';
+        status.classList.remove('active');
+      }, DISPLAY_DURATION);
+    }
+
+    async function poll() {
+      try {
+        const res = await fetch(DATA_URL);
+        const data = await res.json();
+        if (!Array.isArray(data) || data.length === 0) return;
+
+        const latest = data[data.length - 1];
+
+        if (lastId === null) {
+          lastId = latest.id;
+          return;
+        }
+
+        if (latest.id !== lastId) {
+          lastId = latest.id;
+          lastEvent.textContent = `last: button ${latest.button_value} @ ${latest.timestamp}`;
+          showFlower(latest.button_value);
+        }
+      } catch (err) {
+        console.error('Poll error:', err);
+      }
+    }
+
+    poll();
+    setInterval(poll, POLL_INTERVAL);
+  </script>
+</body>
+</html>
